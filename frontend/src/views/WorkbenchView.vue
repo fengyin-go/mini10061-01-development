@@ -165,13 +165,11 @@ import { computed, onMounted, ref } from 'vue'
 import {
   createEntry,
   downloadEntries,
-  listEntries,
-  loadReceipts,
-  loadRelated,
   moduleMeta,
   newRequestKey,
   runAction as applyAction,
 } from '@/api/backend-service'
+import { makeLoadDetail, makeReload, makeToggleDetail } from '@/composables/workbench-loaders'
 import type { EntryRow, ReceiptRow, RelatedRow } from '@/data/types'
 
 // 不同动作需要技术员当场补录的字段；没列出的动作直接提交。
@@ -300,39 +298,10 @@ async function submitAction() {
   }
 }
 
-async function loadDetail(row: EntryRow) {
-  detailError.value = ''
-  try {
-    related.value = await loadRelated(meta.key, Number(row.id))
-    receipts.value = await loadReceipts(meta.key, Number(row.id))
-  } catch (error) {
-    detailError.value = error instanceof Error ? error.message : '关联单据读取失败'
-  }
-}
-
-async function toggleDetail(row: EntryRow) {
-  const id = Number(row.id)
-  if (expandedId.value === id) {
-    expandedId.value = null
-    return
-  }
-  expandedId.value = id
-  await loadDetail(row)
-}
-
-let requestNumber = 0
-async function reload() {
-  const current = ++requestNumber
-  errorMessage.value = ''
-  try {
-    const payload = await listEntries(meta.key, filters.value)
-    if (current !== requestNumber) return
-    rows.value = payload.items
-    total.value = payload.total
-  } catch (error) {
-    if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
-  }
-}
+const detailState = { related, receipts, detailError, expandedId }
+const loadDetail = makeLoadDetail(meta, detailState)
+const toggleDetail = makeToggleDetail(detailState, loadDetail)
+const reload = makeReload(meta, filters, { rows, total, errorMessage })
 
 onMounted(reload)
 </script>
