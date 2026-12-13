@@ -251,3 +251,66 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+/* ===== 关联单据、操作回执与动作弹窗 ===== */
+.operator-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #5b5347;
+}
+.operator-box input {
+  width: 8em;
+  padding: 4px 6px;
+  border: 1px solid #cfc6b6;
+  border-radius: 4px;
+}
+.detail-row td {
+  background: #faf7f1;
+}
+.detail-box {
+  padding: 10px 12px;
+}
+.detail-line {
+  margin: 0 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.detail-chip {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #ece5d8;
+  font-size: 12px;
+}
+.detail-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.detail-columns h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #5b5347;
+}
+.related-list,
+.receipt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.related-list li,
+.receipt-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed #ded6c8;
+}
+.related-list em,
+.receipt-list em {
+  color: #7a7265;
+  font-style: normal;
+}

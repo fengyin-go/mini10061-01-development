@@ -10,15 +10,17 @@
 ```text
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
-│   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
-│   ├── src/api/              统一请求封装
+│   ├── src/views/WorkbenchView.vue  全部模块共享工作台
+│   ├── src/data/modules.ts          20个业务模块的字段、状态、动作与关联
+│   ├── src/api/              统一请求封装（含操作人、版本号与请求号）
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
-│   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/resource.py  通用查询/导出/登记/动作/关联/回执接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
-│   ├── app/services/base.py     共享服务骨架
-│   └── app/store.py          内存数据仓库与示例数据
+│   ├── app/services/base.py     状态机、版本冲突、幂等与回执骨架
+│   ├── app/store.py          事务、记录与回执的持久化
+│   └── app/seed.py           互相引用的示例单据
+├── backend/tests/            跨模块业务链路断言
 ├── .gitignore
 └── docker-compose.yml
 ```
@@ -46,6 +48,13 @@ npm run dev
 前端默认监听 `http://127.0.0.1:5173/`，dev server 不会自动打开浏览器，
 需要自己访问。`/api` 由 vite 代理到后端 `http://127.0.0.1:8000`。
 
+### 测试
+
+```bash
+cd backend && .venv/bin/python -m unittest discover -s tests -t .
+cd frontend && npm run typecheck
+```
+
 ## 业务模块
 
 | 模块 | 目录 | 业务对象 | 主要字段 |
@@ -71,9 +80,29 @@ npm run dev
 | 种植计划 | `plan` | 种植计划 | 计划编号、作物名称、计划面积 |
 | 追溯码 | `trace` | 追溯码 | 追溯码、批次编号、出圃单号 |
 
+## 贯通的数据流
+
+| 用户操作 | 业务处理 | 可核验结果 | 下游使用 |
+| --- | --- | --- | --- |
+| 下达种植计划 | 按计划批次数生成育苗批次 | 计划下出现对应批次 | 批次进入播种排产 |
+| 摆放穴盘 | 校验苗床在用并占用面积 | 苗床占用穴盘数增加 | 播种单可以开工 |
+| 完成播种 | 回填实际粒数 | 穴盘已播粒数、批次实际数量更新 | 批次登记播种 |
+| 标记可移栽 | 检查病害与已复核巡检 | 批次进入可移栽 | 移栽单与炼苗单可以开始 |
+| 提交病害巡检 | 给该苗床上的批次生成病害单 | 批次被标记病害隔离 | 移栽与出圃被挡住 |
+| 标记读数超限 | 按温度湿度阈值生成告警单 | 告警单带处理时限 | 值守员接手并可升级巡检 |
+| 结束炼苗 | 记录通风强度 | 批次标记已炼苗 | 出圃交接准入 |
+| 提交分级并复核 | 校验合格数量不超过未出圃数量 | 分级单生效 | 出圃数量上限 |
+| 发起出圃交接 | 校验炼苗、检测、病害、规格与数量 | 出圃单进入已交接并计箱数 | 接收人签收 |
+| 确认签收 | 生成或更新追溯码 | 批次进入已出圃 | 追溯码随货同行 |
+| 登记拒收 | 回退出圃数量并作废追溯码 | 批次可出圃数量恢复 | 重新分级再出圃 |
+| 确认接班 | 把未解除告警和待巡检单转给接班人 | 单据处理人变更 | 下一班次继续处置 |
+
 ## 约定
 
-- 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
+- 全部模块共享`frontend/src/views/WorkbenchView.vue`和一套资源路由。
 - 各模块的校验和状态流转位于对应的服务文件中。
-- 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
+- 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message, entry, version }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 每个动作都要带操作人；带上请求号时重复送达只会生效一次，并留下可查回执。
+- 带上期望版本号时，记录已被他人更新就会被拒绝，不会覆盖别人的结果。
+- 一次动作里的跨模块写入在同一个事务里提交，任何一条校验不通过都整体回滚。
